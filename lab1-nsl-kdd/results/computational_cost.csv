@@ -1,0 +1,5 @@
+Kernel,Training records used,Training time (s),Prediction time on KDDTest+ (s),Number of support vectors
+Linear,20000,10.5341,0.7582,1172
+Polynomial,20000,1.7677,0.3225,401
+RBF,20000,2.1997,1.5166,726
+Sigmoid,20000,6.078,1.8204,2028

@@ -1,0 +1,75 @@
+Correlation filter (|Pearson r| > 0.95), fitted on the scaled training set (70,000 records).
+69 features -> 44 kept, 25 removed.
+
+Kept features:
+ 1. Destination Port
+ 2. Flow Duration
+ 3. Total Fwd Packets
+ 4. Total Length of Fwd Packets
+ 5. Fwd Packet Length Max
+ 6. Fwd Packet Length Min
+ 7. Fwd Packet Length Mean
+ 8. Bwd Packet Length Max
+ 9. Bwd Packet Length Min
+10. Flow Bytes/s
+11. Flow Packets/s
+12. Flow IAT Mean
+13. Flow IAT Std
+14. Flow IAT Max
+15. Flow IAT Min
+16. Fwd IAT Mean
+17. Fwd IAT Std
+18. Fwd IAT Min
+19. Bwd IAT Total
+20. Bwd IAT Mean
+21. Bwd IAT Std
+22. Bwd IAT Max
+23. Bwd IAT Min
+24. Fwd PSH Flags
+25. Fwd URG Flags
+26. Bwd Packets/s
+27. Min Packet Length
+28. Packet Length Mean
+29. Packet Length Variance
+30. FIN Flag Count
+31. RST Flag Count
+32. PSH Flag Count
+33. ACK Flag Count
+34. URG Flag Count
+35. CWE Flag Count
+36. Down/Up Ratio
+37. Init_Win_bytes_forward
+38. Init_Win_bytes_backward
+39. min_seg_size_forward
+40. Active Mean
+41. Active Std
+42. Active Max
+43. Active Min
+44. Idle Std
+
+Removed features (correlated with):
+- Total Backward Packets  (|r| > 0.95 with Total Fwd Packets)
+- Total Length of Bwd Packets  (|r| > 0.95 with Total Fwd Packets)
+- Fwd Packet Length Std  (|r| > 0.95 with Fwd Packet Length Max)
+- Bwd Packet Length Mean  (|r| > 0.95 with Bwd Packet Length Max)
+- Bwd Packet Length Std  (|r| > 0.95 with Bwd Packet Length Max)
+- Fwd IAT Total  (|r| > 0.95 with Flow Duration)
+- Fwd IAT Max  (|r| > 0.95 with Flow IAT Max)
+- Fwd Header Length  (|r| > 0.95 with Total Fwd Packets)
+- Bwd Header Length  (|r| > 0.95 with Total Fwd Packets)
+- Fwd Packets/s  (|r| > 0.95 with Flow Packets/s)
+- Max Packet Length  (|r| > 0.95 with Bwd Packet Length Max)
+- Packet Length Std  (|r| > 0.95 with Max Packet Length)
+- SYN Flag Count  (|r| > 0.95 with Fwd PSH Flags)
+- ECE Flag Count  (|r| > 0.95 with RST Flag Count)
+- Average Packet Size  (|r| > 0.95 with Packet Length Mean)
+- Avg Fwd Segment Size  (|r| > 0.95 with Fwd Packet Length Mean)
+- Avg Bwd Segment Size  (|r| > 0.95 with Bwd Packet Length Max)
+- Subflow Fwd Packets  (|r| > 0.95 with Total Fwd Packets)
+- Subflow Fwd Bytes  (|r| > 0.95 with Total Length of Fwd Packets)
+- Subflow Bwd Packets  (|r| > 0.95 with Total Fwd Packets)
+- Subflow Bwd Bytes  (|r| > 0.95 with Total Fwd Packets)
+- act_data_pkt_fwd  (|r| > 0.95 with Total Fwd Packets)
+- Idle Mean  (|r| > 0.95 with Flow IAT Max)
+- Idle Max  (|r| > 0.95 with Flow IAT Max)
+- Idle Min  (|r| > 0.95 with Flow IAT Max)

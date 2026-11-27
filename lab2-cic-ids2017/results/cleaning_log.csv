@@ -1,0 +1,5 @@
+Step,Rows removed,Columns removed,Rows left,Columns left
+Original data,0,0,2830743,79
+Infinite and missing values,2867,0,2827876,79
+Duplicate rows,307078,0,2520798,79
+Duplicate and constant columns,0,9,2520798,70

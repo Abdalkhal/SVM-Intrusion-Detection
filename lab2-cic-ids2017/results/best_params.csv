@@ -1,0 +1,5 @@
+Kernel,C,gamma,degree,coef0,Mean CV F1,Std CV F1,Grid size,Search time (s)
+Linear,100,-,-,-,0.8216,0.0092,5,29.578
+Polynomial,10,0.1,4,-,0.9247,0.0085,27,137.9717
+RBF,100,0.1,-,-,0.9336,0.0079,16,128.0146
+Sigmoid,10,0.001,-,0,0.7821,0.0154,18,182.6712

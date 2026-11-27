@@ -1,0 +1,8 @@
+# datasets are not included (download links in README)
+data/
+*.zip
+# environments / caches
+.venv/
+venv/
+__pycache__/
+.ipynb_checkpoints/

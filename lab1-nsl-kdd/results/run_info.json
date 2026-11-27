@@ -1,0 +1,38 @@
+{
+  "python": "3.14.5",
+  "scikit-learn": "1.9.1",
+  "pandas": "3.0.5",
+  "numpy": "2.5.3",
+  "matplotlib": "3.11.2",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "cpu_count": 8,
+  "sample_size": 20000,
+  "random_state": 42,
+  "best_binary_kernel": "rbf",
+  "unseen_attack_types": [
+    "apache2",
+    "httptunnel",
+    "mailbomb",
+    "mscan",
+    "named",
+    "processtable",
+    "ps",
+    "saint",
+    "sendmail",
+    "snmpgetattack",
+    "snmpguess",
+    "sqlattack",
+    "udpstorm",
+    "worm",
+    "xlock",
+    "xsnoop",
+    "xterm"
+  ],
+  "unseen_attack_records": 3750,
+  "constant_features_full": [
+    "num_outbound_cmds"
+  ],
+  "constant_features_sample": [
+    "num_outbound_cmds"
+  ]
+}

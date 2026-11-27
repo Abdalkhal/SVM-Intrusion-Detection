@@ -1,0 +1,16 @@
+Label,Cleaned data,Sample
+BENIGN,2095057,83111
+DoS Hulk,172846,6768
+DDoS,128014,5078
+PortScan,90694,3598
+DoS GoldenEye,10286,408
+FTP-Patator,5931,235
+DoS slowloris,5385,214
+DoS Slowhttptest,5228,207
+SSH-Patator,3219,128
+Bot,1948,77
+Web Attack - Brute Force,1470,58
+Web Attack - XSS,652,50
+Infiltration,36,36
+Web Attack - Sql Injection,21,21
+Heartbleed,11,11

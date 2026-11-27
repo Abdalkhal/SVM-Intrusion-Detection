@@ -1,0 +1,17 @@
+digraph G {
+  rankdir=TB; nodesep=0.35; ranksep=0.32;
+  node [shape=box, style="rounded,filled", fillcolor="#eef4f9", color="#2a6f97", fontname="Times New Roman", fontsize=12, width=3.4];
+  edge [color="#444444", arrowsize=0.7];
+  a [label="KDDTrain+.txt (125,973)  |  KDDTest+.txt (22,544)\nassign 43 column names"];
+  b [label="Drop 'difficulty'; label → 0 (normal) / 1 (attack)\nmap attacks to DoS, Probe, R2L, U2R"];
+  c [label="Stratified training sample: 20,000 records\n(random_state = 42)"];
+  d [label="Pipeline fitted on training data only:\nOne-hot (protocol_type, service, flag; handle_unknown='ignore')\nStandardScaler (38 numeric) → VarianceThreshold (drop constant)"];
+  e [label="Task 3: default SVC per kernel\n(linear, poly, rbf, sigmoid) – timed"];
+  f [label="Task 4: GridSearchCV, 5-fold StratifiedKFold, scoring='f1'\n→ best C, gamma, degree, coef0"];
+  g [label="Refit tuned models on the 20,000 sample (timed)"];
+  h [label="Task 5: evaluate on full KDDTest+\nconfusion matrix, Acc, Prec, Rec, Spec, FPR, F1, MCC, Kappa\nROC / AUC from decision_function()", fillcolor="#fdf0ea", color="#e07a5f"];
+  i [label="Task 6: lazy baseline\nDummyClassifier('most_frequent')", fillcolor="#fdf0ea", color="#e07a5f"];
+  j [label="Comparison, discussion, kernel selection", fillcolor="#eaf5ee", color="#3d9970"];
+  a->b->c->d->e->f->g->h->j; i->j;
+  {rank=same; h; i}
+}

@@ -1,0 +1,5 @@
+Kernel,Training records,Features,Training time (s),Prediction time on test set (s),Number of support vectors
+Linear,70000,44,5.5518,0.0033,-
+Polynomial,70000,44,403.4978,2.7246,3377
+RBF,70000,44,29.7318,9.4535,4205
+Sigmoid,70000,44,55.0514,10.6333,9833

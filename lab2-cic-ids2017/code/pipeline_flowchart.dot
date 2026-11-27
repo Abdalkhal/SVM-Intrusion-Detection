@@ -1,0 +1,16 @@
+digraph G {
+  rankdir=TB; nodesep=0.3; ranksep=0.28;
+  node [shape=box, style="rounded,filled", fillcolor="#eef4f9", color="#2a6f97", fontname="Helvetica", fontsize=11, width=4.2];
+  edge [color="#444444", arrowsize=0.7];
+  a [label="8 MachineLearningCSV files (Monday–Friday)\n2,830,743 flows · 78 features + Label · add source_file"];
+  b [label="Cleaning: strip column names → drop ±inf / NaN rows\n→ drop duplicate rows → drop duplicate column + 8 constant columns\n2,520,798 flows · 69 features"];
+  c [label="Label → 0 = BENIGN, 1 = attack\nstratified sample of 100,000 (attack ratio 16.89%, ≥ 50 or all per attack type)"];
+  d [label="70 / 30 stratified train / test split (70,000 / 30,000)\nStandardScaler fitted on the training set"];
+  e [label="Feature selection on the training set: correlation filter |r| > 0.95\n(chosen by 5-fold CV among the 3 allowed methods) → 44 features"];
+  f [label="GridSearchCV · 5-fold StratifiedKFold · scoring = 'f1'\non a stratified 20,000-record subset of the training set\nLinear (LinearSVC) · Polynomial · RBF · Sigmoid"];
+  g [label="Re-train each tuned kernel on the 70,000 training records (timed)"];
+  h [label="Evaluate on the 30,000 test records: confusion matrix, Acc, Prec, Rec,\nSpec, FPR, F1, MCC, Kappa, ROC / AUC (decision_function), recall per attack type", fillcolor="#fdf0ea", color="#e07a5f"];
+  i [label="Lazy baseline\nDummyClassifier('most_frequent')", fillcolor="#fdf0ea", color="#e07a5f", width=2.6];
+  j [label="Comparison with Lab 1 (NSL-KDD) · discussion · kernel selection", fillcolor="#eaf5ee", color="#3d9970"];
+  a->b->c->d->e->f->g->h->j; i->j; {rank=same; h; i}
+}

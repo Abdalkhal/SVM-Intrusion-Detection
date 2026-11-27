@@ -1,0 +1,11 @@
+Group,Records,Detected (recall)
+Attack types seen in training,9083,0.738
+Attack types unseen in training,3750,0.3947
+Linear recall on seen attacks,9083,0.7404
+Linear recall on unseen attacks,3750,0.3947
+Polynomial recall on seen attacks,9083,0.7396
+Polynomial recall on unseen attacks,3750,0.3576
+RBF recall on seen attacks,9083,0.738
+RBF recall on unseen attacks,3750,0.3947
+Sigmoid recall on seen attacks,9083,0.7042
+Sigmoid recall on unseen attacks,3750,0.2832

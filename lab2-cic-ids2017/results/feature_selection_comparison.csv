@@ -1,0 +1,5 @@
+Method,Features,CV F1 RBF SVC (default),CV F1 LinearSVC (default)
+No selection (all features),69,0.8754,0.8562
+Correlation filter (|r| > 0.95),44,0.8909,0.8168
+PCA (95% of variance),22,0.8345,0.714
+"SelectKBest, mutual information (k = 20)",20,0.7828,0.7195
