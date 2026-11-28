@@ -2,7 +2,7 @@
 
 Binary network intrusion detection (**normal vs. attack**) with Support Vector Machines on two benchmark datasets, comparing the **linear, polynomial, RBF and sigmoid kernels**. The full pipeline covers data cleaning, stratified sampling, scaling without data leakage, feature selection, hyperparameter tuning, and evaluation with metrics that a skewed class distribution cannot inflate (MCC, Kappa, ROC/AUC, recall per attack type).
 
-> Course project for *Introduction to Artificial Intelligence*, Department of Computer Engineering, Northern Technical University (4th year, Fall 2026).
+> Course project for *Introduction to Artificial Intelligence*, Department of Cybersecurity Technology Engineering, Northern Technical University (4th year, Fall 2026).
 
 ## Key results
 
@@ -107,4 +107,4 @@ Python · scikit-learn (SVC, LinearSVC, GridSearchCV, Pipeline) · pandas · Num
 An AI assistant (Claude, Anthropic) helped draft the code and the reports, as declared in the appendix of each report. All experiments were run, checked and explained by the author.
 
 ## Author
-**Abdulkhaliq Abdulrahman Ramadan**: Computer Engineering, Northern Technical University
+**Abdulkhaliq Abdulrahman Ramadan**: Cybersecurity Technology Engineering, Northern Technical University
