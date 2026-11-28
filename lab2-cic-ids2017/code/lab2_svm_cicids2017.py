@@ -1,13 +1,3 @@
-# %% [markdown]
-# # Lab 2: SVM Classification of the CIC-IDS2017 Dataset
-# **Student:** Abdulkhaliq Abdulrahman Ramadan — **ID:** TCM 900 — **Group:** B
-# **Course:** Introduction to Artificial Intelligence — Northern Technical University
-#
-# Binary task: BENIGN (0) vs. attack (1), attack = positive class.
-# Bonus task: six grouped classes (BENIGN, DoS/DDoS, PortScan, Brute Force, Web Attack, Bot/Other).
-# `random_state=42` is used everywhere for reproducibility.
-
-# %% Imports and settings
 import os, glob, time, platform, json
 from functools import partial
 import numpy as np
@@ -27,10 +17,10 @@ from sklearn.metrics import (confusion_matrix, accuracy_score, precision_score, 
                              roc_auc_score, ConfusionMatrixDisplay, classification_report)
 
 RANDOM_STATE = 42
-SAMPLE_SIZE = 100_000          # stratified sample of the cleaned data
-TUNE_SIZE = 20_000             # stratified subset of the training set used for GridSearchCV
-MIN_PER_TYPE = 50              # every attack type keeps at least min(50, all its records) in the sample
-CORR_THRESHOLD = 0.95          # correlation filter threshold
+SAMPLE_SIZE = 100_000
+TUNE_SIZE = 20_000
+MIN_PER_TYPE = 50
+CORR_THRESHOLD = 0.95
 DATA_DIR = os.environ.get("CICIDS_DIR", os.path.join("..", "data"))
 RESULTS_DIR = os.path.join("..", "results")
 os.makedirs(RESULTS_DIR, exist_ok=True)
@@ -40,28 +30,21 @@ print("Python", platform.python_version(), "| scikit-learn", sklearn.__version__
       "| pandas", pd.__version__, "| NumPy", np.__version__, "| Matplotlib", matplotlib.__version__)
 print("Platform:", platform.platform(), "| CPUs:", os.cpu_count())
 
-# %% [markdown]
-# ## Task 1 — Load and explore
-# All 8 MachineLearningCSV files are combined into one DataFrame with a `source_file` column.
-
-# %% Load the 8 CSV files
-files = sorted(glob.glob(os.path.join(DATA_DIR, "**", "*.csv"), recursive=True))   # data/ or a sub-folder of it
+files = sorted(glob.glob(os.path.join(DATA_DIR, "**", "*.csv"), recursive=True))
 assert len(files) == 8, f"Expected the 8 MachineLearningCSV files in {DATA_DIR}, found {len(files)}"
 FILE_NAMES = [os.path.basename(f) for f in files]
 parts = []
 for f in files:
-    # the web-attack labels contain an invalid byte -> decode it as the replacement character
     part = pd.read_csv(f, encoding="utf-8", encoding_errors="replace", low_memory=False)
     part["source_file"] = pd.Categorical([os.path.basename(f)] * len(part), categories=FILE_NAMES)
     lab = [c for c in part.columns if c.strip() == "Label"][0]
-    part[lab] = part[lab].str.replace("\ufffd", "-", regex=False).astype("category")   # "Web Attack ? XSS" -> "Web Attack - XSS"
+    part[lab] = part[lab].str.replace("\ufffd", "-", regex=False).astype("category")
     parts.append(part)
     print(f"{os.path.basename(f):<62} {len(part):>9,} records")
 n_raw_rows = sum(len(p) for p in parts)
 n_raw_cols = parts[0].shape[1]
 print(f"\nTotal: {n_raw_rows:,} records, {n_raw_cols} columns (incl. source_file)")
 
-# %% Label counts (table + log-scale bar chart)
 LABEL_COL = [c for c in parts[0].columns if c.strip() == "Label"][0]
 label_counts = pd.concat([p[LABEL_COL].astype(str) for p in parts]).value_counts().rename("Records").to_frame()
 label_counts["Percent"] = (label_counts["Records"] / n_raw_rows * 100).round(4)
@@ -79,24 +62,15 @@ ax.set_ylim(1, label_counts["Records"].max() * 30)
 plt.xticks(rotation=45, ha="right"); plt.tight_layout()
 plt.savefig(os.path.join(RESULTS_DIR, "label_distribution.png")); plt.close()
 
-# %% [markdown]
-# ## Task 2 — Clean
-# Strip column names, remove ±inf / NaN rows, duplicate rows, the duplicated column and constant columns.
-
-# %% Cleaning with a log
-# (to save memory, steps 1-2 are applied file by file before the files are combined; both steps act on
-#  single rows or column names, so the result is the same as applying them to the combined data)
-n_feat_cols = n_raw_cols - 1                                   # all columns except source_file
+n_feat_cols = n_raw_cols - 1
 log = [{"Step": "Original data", "Rows removed": 0, "Columns removed": 0,
         "Rows left": n_raw_rows, "Columns left": n_feat_cols}]
 
-# 1) strip leading/trailing spaces from the column names (" Label" -> "Label")
 n_spaces = sum(c != c.strip() for c in parts[0].columns)
 for p in parts:
     p.columns = p.columns.str.strip()
 print("Column names that started or ended with a space:", n_spaces)
 
-# 2) infinite and missing values: replace ±inf by NaN, then drop every row that contains NaN
 n_inf = 0
 for i, p in enumerate(parts):
     num_cols = p.select_dtypes("number").columns
@@ -118,14 +92,12 @@ def add_log(step, rows_before, cols_before):
                 "Columns removed": cols_before - (df.shape[1] - 1),
                 "Rows left": len(df), "Columns left": df.shape[1] - 1})
 
-# 3) duplicate rows (all feature columns + Label; the source file name is not part of the record)
 r0, c0 = len(df), df.shape[1] - 1
 dup = df.duplicated(subset=[c for c in df.columns if c != "source_file"])
 df = df.loc[~dup.to_numpy()].reset_index(drop=True)
 del dup
 add_log("Duplicate rows", r0, c0)
 
-# 4) duplicated column + constant columns
 r0, c0 = len(df), df.shape[1] - 1
 dup_col_identical = bool((df["Fwd Header Length"] == df["Fwd Header Length.1"]).all())
 df = df.drop(columns=["Fwd Header Length.1"])
@@ -137,7 +109,7 @@ add_log("Duplicate and constant columns", r0, c0)
 print("'Fwd Header Length.1' identical to 'Fwd Header Length':", dup_col_identical)
 print("Constant columns removed:", CONSTANT)
 
-cleaning_log = pd.DataFrame(log)          # "Columns" = the 78 features + Label (source_file not counted)
+cleaning_log = pd.DataFrame(log)
 cleaning_log.to_csv(os.path.join(RESULTS_DIR, "cleaning_log.csv"), index=False)
 print(cleaning_log.to_string(index=False))
 print("Features left:", len(FEATURES))
@@ -147,17 +119,6 @@ label_counts_clean.index.name = "Label"
 label_counts_clean["Percent"] = (label_counts_clean["Records"] / len(df) * 100).round(4)
 label_counts_clean.to_csv(os.path.join(RESULTS_DIR, "label_counts_clean.csv"))
 
-# %% [markdown]
-# ## Task 3 — Sample and split
-# * Label -> 0 (BENIGN) / 1 (attack).
-# * Stratified sample of 100,000 records: the number of attack records keeps the BENIGN-to-attack
-#   ratio of the cleaned data; the attack records are allocated to the attack types in proportion
-#   to their size, but every type keeps at least min(50, all its records) so that rare types
-#   (Heartbleed, Infiltration, SQL Injection) are not lost.
-# * 70/30 stratified train/test split (stratified on the attack type, which also stratifies y).
-# * StandardScaler fitted on the training set only.
-
-# %% Stratified sample of 100,000 records
 df["Label"] = df["Label"].astype(str)
 df["y"] = (df["Label"] != "BENIGN").astype(int)
 attack_ratio = df["y"].mean()
@@ -165,8 +126,8 @@ n_attack = int(round(SAMPLE_SIZE * attack_ratio))
 n_benign = SAMPLE_SIZE - n_attack
 counts = df.loc[df.y == 1, "Label"].value_counts()
 alloc = (counts / counts.sum() * n_attack).round().astype(int)
-alloc = np.maximum(alloc, np.minimum(counts, MIN_PER_TYPE))           # minimum per attack type
-alloc[alloc.idxmax()] -= alloc.sum() - n_attack                       # keep the exact attack total
+alloc = np.maximum(alloc, np.minimum(counts, MIN_PER_TYPE))
+alloc[alloc.idxmax()] -= alloc.sum() - n_attack
 rng_state = RANDOM_STATE
 pieces = [df[df.Label == "BENIGN"].sample(n_benign, random_state=rng_state)]
 for lab, n in alloc.items():
@@ -186,7 +147,6 @@ print("Every label of the cleaned data appears in the sample:", set(sample["Labe
 n_clean_rows = len(df)
 del df
 
-# %% 70/30 stratified split + scaling (fitted on the training set only)
 X = sample[FEATURES]; y = sample["y"].values; labels = sample["Label"].values
 X_train, X_test, y_train, y_test, lab_train, lab_test = train_test_split(
     X, y, labels, test_size=0.30, stratify=labels, random_state=RANDOM_STATE)
@@ -196,12 +156,6 @@ scaler = StandardScaler().fit(X_train)
 X_train_s = scaler.transform(X_train)
 X_test_s = scaler.transform(X_test)
 
-# %% [markdown]
-# ## Task 4 — Feature selection: correlation filter (|r| > 0.95), fitted on the training set only
-# The three methods allowed by the lab are first compared with 5-fold CV on a stratified 20,000-record
-# subset of the training set (default RBF SVC and LinearSVC); the test set is not used for this choice.
-
-# %% Compare the three allowed methods (training data only)
 from sklearn.decomposition import PCA
 from sklearn.model_selection import cross_val_score
 cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)
@@ -209,7 +163,6 @@ idx_tune, _ = train_test_split(np.arange(len(y_train)), train_size=TUNE_SIZE, st
                                random_state=RANDOM_STATE)
 
 def correlation_filter(X_df, threshold=0.95):
-    """Drop the later feature of every pair whose absolute Pearson correlation is above the threshold."""
     corr = X_df.corr().abs()
     upper = corr.where(np.triu(np.ones(corr.shape, dtype=bool), k=1))
     dropped = {c: upper.index[upper[c] > threshold][0] for c in upper.columns if (upper[c] > threshold).any()}
@@ -239,7 +192,6 @@ fs_cmp = pd.DataFrame(fs_cmp)
 fs_cmp.round(4).to_csv(os.path.join(RESULTS_DIR, "feature_selection_comparison.csv"), index=False)
 del pca_tmp, mi_tmp, variants
 
-# %% Apply the chosen method: correlation filter fitted on the training set
 t0 = time.perf_counter()
 SELECTED, DROPPED = correlation_filter(X_train_df, threshold=CORR_THRESHOLD)
 t_select = time.perf_counter() - t0
@@ -256,18 +208,14 @@ print(f"Kept {len(SELECTED)} of {len(FEATURES)} features ({t_select:.2f}s):", SE
 X_train_k = X_train_s[:, sel_idx]
 X_test_k = X_test_s[:, sel_idx]
 
-# %% [markdown]
-# ## Helper: all lecture metrics
-
-# %% Metrics helper
 def all_metrics(y_true, y_pred, scores=None):
     tn, fp, fn, tp = confusion_matrix(y_true, y_pred, labels=[0, 1]).ravel()
     m = {"TP": tp, "FP": fp, "FN": fn, "TN": tn,
          "Accuracy": accuracy_score(y_true, y_pred),
          "Precision": precision_score(y_true, y_pred, zero_division=0),
          "Recall": recall_score(y_true, y_pred, zero_division=0),
-         "Specificity": tn / (tn + fp),               # computed by hand
-         "FPR": fp / (fp + tn),                       # computed by hand (= 1 - specificity)
+         "Specificity": tn / (tn + fp),
+         "FPR": fp / (fp + tn),
          "F1": f1_score(y_true, y_pred, zero_division=0),
          "MCC": matthews_corrcoef(y_true, y_pred),
          "Kappa": cohen_kappa_score(y_true, y_pred)}
@@ -277,27 +225,17 @@ def all_metrics(y_true, y_pred, scores=None):
 KERNELS = ["linear", "poly", "rbf", "sigmoid"]
 
 def make_svm(kernel, **params):
-    """Linear kernel: LinearSVC (allowed by the lab; SVC(kernel="linear") did not finish the grid in
-    reasonable time on 20,000 records). Other kernels: SVC with the given kernel."""
     if kernel == "linear":
         return LinearSVC(dual="auto", max_iter=20000, random_state=RANDOM_STATE, **params)
     return SVC(kernel=kernel, cache_size=1000, **params)
 
 def n_sv(model):
-    return int(model.n_support_.sum()) if hasattr(model, "n_support_") else "-"   # LinearSVC has no support-vector list
+    return int(model.n_support_.sum()) if hasattr(model, "n_support_") else "-"
 KNAME = {"linear": "Linear", "poly": "Polynomial", "rbf": "RBF", "sigmoid": "Sigmoid"}
 
-# %% [markdown]
-# ## Task 5 — Train and tune the four kernels
-# GridSearchCV (5-fold StratifiedKFold, scoring="f1") on a stratified 20,000-record subset of the
-# training set (the same subset as in Task 4); the best model of each kernel is then re-trained on the
-# whole training set (70,000 records).
-
-# %% Tuning subset
 X_tune, y_tune, lab_tune = X_train_k[idx_tune], y_train[idx_tune], lab_train[idx_tune]
 print("Tuning subset:", X_tune.shape, "attack ratio %.4f" % y_tune.mean())
 
-# %% Grid search
 PARAM_GRIDS = {
     "linear":  {"C": [0.01, 0.1, 1, 10, 100]},
     "poly":    {"C": [0.1, 1, 10], "degree": [2, 3, 4], "gamma": ["scale", 0.01, 0.1]},
@@ -308,7 +246,7 @@ searches, best_rows = {}, []
 for k in KERNELS:
     gs = GridSearchCV(make_svm(k), PARAM_GRIDS[k], scoring="f1", cv=cv, n_jobs=-1)
     t0 = time.perf_counter()
-    with parallel_config(backend="threading"):        # threads: works on Windows and Linux, same results
+    with parallel_config(backend="threading"):
         gs.fit(X_tune, y_tune)
     t_search = time.perf_counter() - t0
     searches[k] = gs
@@ -323,7 +261,6 @@ for k in KERNELS:
 best_df = pd.DataFrame(best_rows)
 best_df.round(4).to_csv(os.path.join(RESULTS_DIR, "best_params.csv"), index=False)
 
-# %% Re-train the tuned models on the full training set (timed)
 tuned, cost_rows = {}, []
 for k in KERNELS:
     model = make_svm(k, **searches[k].best_params_)
@@ -338,10 +275,6 @@ for k in KERNELS:
 cost_df = pd.DataFrame(cost_rows)
 cost_df.round(4).to_csv(os.path.join(RESULTS_DIR, "computational_cost.csv"), index=False)
 
-# %% [markdown]
-# ## Task 6 — Evaluate on the test set (30,000 records)
-
-# %% Metrics, confusion matrices, ROC
 metric_rows, roc_data = [], {}
 for k in KERNELS:
     _, y_pred, scores = tuned[k]
@@ -355,10 +288,6 @@ for k in KERNELS:
     ax.set_title(f"{KNAME[k]} kernel\nTN={tn}  FP={fp}  FN={fn}  TP={tp}", fontsize=10)
     plt.tight_layout(); plt.savefig(os.path.join(RESULTS_DIR, f"confusion_matrix_{k}.png")); plt.close()
 
-# %% [markdown]
-# ## Task 7 — Lazy baseline: DummyClassifier(strategy="most_frequent") -> always BENIGN
-
-# %% Lazy baseline
 lazy = DummyClassifier(strategy="most_frequent").fit(X_train_k, y_train)
 y_lazy = lazy.predict(X_test_k)
 print("Lazy IDS always predicts:", np.unique(y_lazy))
@@ -369,7 +298,6 @@ metrics_df.round(4).to_csv(os.path.join(RESULTS_DIR, "metrics_all_kernels.csv"),
 pd.set_option("display.width", 220)
 print(metrics_df.round(4).to_string(index=False))
 
-# %% ROC curves (all four kernels + diagonal)
 fig, ax = plt.subplots(figsize=(6, 5.4))
 colors = {"linear": "#2a6f97", "poly": "#e07a5f", "rbf": "#3d9970", "sigmoid": "#8e6bbf"}
 for k in KERNELS:
@@ -382,7 +310,6 @@ ax.set_title("ROC curves of the tuned SVMs (CIC-IDS2017 test set)"); ax.legend(l
 ax.set_xlim(0, 1); ax.set_ylim(0, 1.01); ax.grid(alpha=0.3)
 plt.tight_layout(); plt.savefig(os.path.join(RESULTS_DIR, "roc_all_kernels.png")); plt.close()
 
-# %% Recall per attack type
 attack_types = sample_table.index[sample_table.index != "BENIGN"]
 rows = []
 for lab in attack_types:
@@ -395,7 +322,6 @@ recall_type = pd.DataFrame(rows)
 recall_type.round(4).to_csv(os.path.join(RESULTS_DIR, "recall_per_attack_type.csv"), index=False)
 print(recall_type.round(4).to_string(index=False))
 
-# %% Effect of feature selection (Q3): the tuned models re-trained on all features
 fs_rows = []
 for k in KERNELS:
     m_all = make_svm(k, **searches[k].best_params_)
@@ -412,7 +338,6 @@ for k in KERNELS:
 fs_df = pd.DataFrame(fs_rows)
 fs_df.round(4).to_csv(os.path.join(RESULTS_DIR, "feature_selection_effect.csv"), index=False)
 
-# %% Comparison with Lab 1 (best NSL-KDD kernel, values from Lab 1 results/metrics_all_kernels.csv)
 LAB1_BEST = {"Dataset": "NSL-KDD (Lab 1)", "Best kernel": "RBF (C=100, gamma=0.1)",
              "Accuracy": 0.7819, "F1": 0.7690, "MCC": 0.6243, "Kappa": 0.5785, "AUC": 0.9468}
 best_k = KERNELS[int(np.argmax(metrics_df.iloc[:4]["MCC"].values))]
@@ -425,12 +350,6 @@ compare_df = pd.DataFrame([LAB1_BEST, lab2_best])
 compare_df.round(4).to_csv(os.path.join(RESULTS_DIR, "comparison_lab1_lab2.csv"), index=False)
 print(compare_df.round(4).to_string(index=False))
 
-# %% [markdown]
-# ## Bonus — Multi-class classification with grouped labels
-# BENIGN, DoS/DDoS, PortScan, Brute Force, Web Attack, Bot/Other. RBF SVM (one-vs-one),
-# tuned with 5-fold StratifiedKFold and scoring="f1_macro" on the same 20,000-record tuning subset.
-
-# %% Bonus
 GROUP = {"BENIGN": "BENIGN", "DoS Hulk": "DoS/DDoS", "DDoS": "DoS/DDoS", "DoS GoldenEye": "DoS/DDoS",
          "DoS slowloris": "DoS/DDoS", "DoS Slowhttptest": "DoS/DDoS", "PortScan": "PortScan",
          "FTP-Patator": "Brute Force", "SSH-Patator": "Brute Force",
@@ -466,7 +385,6 @@ ConfusionMatrixDisplay(cm6, display_labels=GROUP_ORDER).plot(ax=ax, cmap="Blues"
 plt.xticks(rotation=30, ha="right"); ax.set_title("Six-class RBF SVM (CIC-IDS2017 test set)")
 plt.tight_layout(); plt.savefig(os.path.join(RESULTS_DIR, "bonus_confusion_matrix_multiclass.png")); plt.close()
 
-# %% Save run information
 info = {"python": platform.python_version(), "scikit-learn": sklearn.__version__,
         "pandas": pd.__version__, "numpy": np.__version__, "matplotlib": matplotlib.__version__,
         "platform": platform.platform(), "cpu_count": os.cpu_count(), "random_state": RANDOM_STATE,

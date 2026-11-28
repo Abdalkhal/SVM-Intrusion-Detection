@@ -1,13 +1,3 @@
-# %% [markdown]
-# # Lab 1: SVM Classification of the NSL-KDD Dataset
-# **Student:** Abdulkhaliq Abdulrahman Ramadan — **ID:** TCM 900 — **Group:** B
-# **Course:** Introduction to Artificial Intelligence — Northern Technical University
-#
-# Binary task: normal (0) vs. attack (1), attack = positive class.
-# Bonus task: five-class classification (Normal, DoS, Probe, R2L, U2R).
-# `random_state=42` is used everywhere for reproducibility.
-
-# %% Imports and settings
 import os, time, platform, json
 import numpy as np
 import pandas as pd
@@ -28,7 +18,7 @@ from sklearn.metrics import (confusion_matrix, accuracy_score, precision_score, 
                              roc_auc_score, ConfusionMatrixDisplay, classification_report)
 
 RANDOM_STATE = 42
-SAMPLE_SIZE = 20000                       # stratified training sample (>= 20,000 as allowed)
+SAMPLE_SIZE = 20000
 DATA_DIR = os.environ.get("NSLKDD_DIR", os.path.join("..", "data"))
 RESULTS_DIR = os.path.join("..", "results")
 os.makedirs(RESULTS_DIR, exist_ok=True)
@@ -38,11 +28,6 @@ print("Python", platform.python_version(), "| scikit-learn", sklearn.__version__
       "| pandas", pd.__version__, "| NumPy", np.__version__, "| Matplotlib", matplotlib.__version__)
 print("Platform:", platform.platform(), "| CPUs:", os.cpu_count())
 
-# %% [markdown]
-# ## Task 1 — Explore the data
-# The files have no header row, so the 43 column names from the dataset documentation are used.
-
-# %% Load data
 COLUMNS = ["duration", "protocol_type", "service", "flag", "src_bytes", "dst_bytes", "land",
            "wrong_fragment", "urgent", "hot", "num_failed_logins", "logged_in", "num_compromised",
            "root_shell", "su_attempted", "num_root", "num_file_creations", "num_shells",
@@ -62,25 +47,20 @@ NUMERIC = [c for c in FEATURES if c not in CATEGORICAL]
 print("Train:", train_df.shape, "| Test:", test_df.shape)
 print("Features:", len(FEATURES), f"({len(NUMERIC)} numeric, {len(CATEGORICAL)} categorical)")
 
-# %% Map attack names to the four attack categories
 ATTACK_CATEGORY = {
-    # DoS
     "back": "DoS", "land": "DoS", "neptune": "DoS", "pod": "DoS", "smurf": "DoS", "teardrop": "DoS",
     "apache2": "DoS", "mailbomb": "DoS", "processtable": "DoS", "udpstorm": "DoS", "worm": "DoS",
-    # Probe
     "ipsweep": "Probe", "nmap": "Probe", "portsweep": "Probe", "satan": "Probe",
     "mscan": "Probe", "saint": "Probe",
-    # R2L
     "ftp_write": "R2L", "guess_passwd": "R2L", "imap": "R2L", "multihop": "R2L", "phf": "R2L",
     "spy": "R2L", "warezclient": "R2L", "warezmaster": "R2L", "named": "R2L", "sendmail": "R2L",
     "snmpgetattack": "R2L", "snmpguess": "R2L", "xlock": "R2L", "xsnoop": "R2L", "httptunnel": "R2L",
-    # U2R
     "buffer_overflow": "U2R", "loadmodule": "U2R", "perl": "U2R", "rootkit": "U2R",
     "ps": "U2R", "sqlattack": "U2R", "xterm": "U2R",
 }
 for df in (train_df, test_df):
     df["category"] = df["label"].map(lambda s: "Normal" if s == "normal" else ATTACK_CATEGORY[s])
-    df["binary"] = (df["label"] != "normal").astype(int)        # 0 = normal, 1 = attack
+    df["binary"] = (df["label"] != "normal").astype(int)
 
 CAT_ORDER = ["Normal", "DoS", "Probe", "R2L", "U2R"]
 dist = pd.DataFrame({
@@ -104,7 +84,6 @@ unseen = sorted(set(test_df["label"]) - set(train_df["label"]))
 n_unseen = test_df["label"].isin(unseen).sum()
 print(f"\n{len(unseen)} attack types appear only in the test set ({n_unseen} records):", unseen)
 
-# %% Class distribution chart
 fig, axes = plt.subplots(1, 2, figsize=(11, 4))
 x = np.arange(2); w = 0.38
 axes[0].bar(x - w/2, binary_dist["Train count"], w, label="KDDTrain+", color="#2a6f97")
@@ -122,16 +101,6 @@ for ax in axes:
         ax.bar_label(c, fmt="%d", fontsize=7)
 plt.tight_layout(); plt.savefig(os.path.join(RESULTS_DIR, "class_distribution.png")); plt.close()
 
-# %% [markdown]
-# ## Task 2 — Preprocess
-# * Drop `difficulty`, map label to 0/1.
-# * Stratified training sample of 20,000 records (stratified on the five categories, which also
-#   keeps the normal/attack ratio).
-# * One-hot encoding (`handle_unknown="ignore"`), StandardScaler on numeric features and removal
-#   of constant features are placed in a scikit-learn `Pipeline`, so they are fitted on training
-#   data only (and re-fitted inside every CV fold -> no data leakage).
-
-# %% Prepare X / y and the stratified sample
 X_full = train_df[FEATURES]; y_full = train_df["binary"].values
 X_test = test_df[FEATURES];  y_test = test_df["binary"].values
 cat_full = train_df["category"].values; cat_test = test_df["category"].values
@@ -142,7 +111,6 @@ print("Training sample:", X_train.shape, "| attack ratio sample = %.4f, full = %
       % (y_train.mean(), y_full.mean()))
 print(pd.Series(cat_train).value_counts().reindex(CAT_ORDER))
 
-# constant features (checked on the training data only)
 const_full = [c for c in NUMERIC if X_full[c].nunique() == 1]
 const_sample = [c for c in NUMERIC if X_train[c].nunique() == 1]
 print("Constant features in full training set:", const_full)
@@ -163,18 +131,14 @@ print("Features after one-hot encoding:", pre.named_steps["encode_scale"].transf
 def make_model(**svc_params):
     return Pipeline([("pre", make_preprocessor()), ("svm", SVC(cache_size=1000, **svc_params))])
 
-# %% [markdown]
-# ## Helper: all lecture metrics from the confusion matrix
-
-# %% Metrics helper
 def all_metrics(y_true, y_pred, scores=None):
     tn, fp, fn, tp = confusion_matrix(y_true, y_pred, labels=[0, 1]).ravel()
     m = {"TP": tp, "FP": fp, "FN": fn, "TN": tn,
          "Accuracy": accuracy_score(y_true, y_pred),
          "Precision": precision_score(y_true, y_pred, zero_division=0),
          "Recall": recall_score(y_true, y_pred, zero_division=0),
-         "Specificity": tn / (tn + fp),               # computed by hand (no sklearn function)
-         "FPR": fp / (fp + tn),                       # computed by hand (= 1 - specificity)
+         "Specificity": tn / (tn + fp),
+         "FPR": fp / (fp + tn),
          "F1": f1_score(y_true, y_pred, zero_division=0),
          "MCC": matthews_corrcoef(y_true, y_pred),
          "Kappa": cohen_kappa_score(y_true, y_pred)}
@@ -184,10 +148,6 @@ def all_metrics(y_true, y_pred, scores=None):
 KERNELS = ["linear", "poly", "rbf", "sigmoid"]
 KNAME = {"linear": "Linear", "poly": "Polynomial", "rbf": "RBF", "sigmoid": "Sigmoid"}
 
-# %% [markdown]
-# ## Task 3 — Train one SVM per kernel with default settings (timed)
-
-# %% Default models
 default_rows = []
 for k in KERNELS:
     model = make_model(kernel=k)
@@ -203,10 +163,6 @@ for k in KERNELS:
 default_df = pd.DataFrame(default_rows)
 default_df.round(4).to_csv(os.path.join(RESULTS_DIR, "metrics_default_kernels.csv"), index=False)
 
-# %% [markdown]
-# ## Task 4 — Hyperparameter tuning (GridSearchCV, 5-fold StratifiedKFold, scoring="f1")
-
-# %% Grid search
 PARAM_GRIDS = {
     "linear":  {"svm__C": [0.01, 0.1, 1, 10, 100]},
     "poly":    {"svm__C": [0.1, 1, 10], "svm__degree": [2, 3, 4], "svm__gamma": ["scale", 0.01, 0.1]},
@@ -219,7 +175,7 @@ for k in KERNELS:
     gs = GridSearchCV(make_model(kernel=k), PARAM_GRIDS[k], scoring="f1", cv=cv, n_jobs=-1,
                       refit=True, return_train_score=True)
     t0 = time.perf_counter()
-    with parallel_config(backend="threading"):   # threads: works on Windows/Linux, same results
+    with parallel_config(backend="threading"):
         gs.fit(X_train, y_train)
     t_search = time.perf_counter() - t0
     searches[k] = gs
@@ -234,17 +190,13 @@ for k in KERNELS:
 best_df = pd.DataFrame(best_rows)
 best_df.round(4).to_csv(os.path.join(RESULTS_DIR, "best_params.csv"), index=False)
 
-# %% [markdown]
-# ## Task 5 — Evaluate the tuned models on the full KDDTest+ set
-
-# %% Re-fit tuned models (timed) and evaluate
 tuned, metric_rows, cost_rows, roc_data = {}, [], [], {}
 for k in KERNELS:
     params = {p.replace("svm__", ""): v for p, v in searches[k].best_params_.items()}
     model = make_model(kernel=k, **params)
     t0 = time.perf_counter(); model.fit(X_train, y_train); t_train = time.perf_counter() - t0
     t0 = time.perf_counter(); y_pred = model.predict(X_test); t_pred = time.perf_counter() - t0
-    scores = model.decision_function(X_test)            # continuous scores for ROC / AUC
+    scores = model.decision_function(X_test)
     tuned[k] = (model, y_pred, scores)
     row = {"Kernel": KNAME[k]}; row.update(all_metrics(y_test, y_pred, scores))
     metric_rows.append(row)
@@ -253,7 +205,6 @@ for k in KERNELS:
                       "Number of support vectors": int(model.named_steps["svm"].n_support_.sum())})
     roc_data[k] = roc_curve(y_test, scores)
 
-# confusion matrix figures (one per kernel)
 for k in KERNELS:
     _, y_pred, _ = tuned[k]
     cm = confusion_matrix(y_test, y_pred, labels=[0, 1])
@@ -264,14 +215,10 @@ for k in KERNELS:
     ax.set_title(f"{KNAME[k]} kernel\nTN={tn}  FP={fp}  FN={fn}  TP={tp}", fontsize=10)
     plt.tight_layout(); plt.savefig(os.path.join(RESULTS_DIR, f"confusion_matrix_{k}.png")); plt.close()
 
-# %% [markdown]
-# ## Task 6 — Lazy baseline: DummyClassifier(strategy="most_frequent")
-
-# %% Lazy IDS
 lazy = DummyClassifier(strategy="most_frequent").fit(X_train, y_train)
 y_lazy = lazy.predict(X_test)
 print("Lazy IDS always predicts:", np.unique(y_lazy))
-lazy_scores = lazy.predict_proba(X_test)[:, 1]          # constant score -> AUC = 0.5
+lazy_scores = lazy.predict_proba(X_test)[:, 1]
 row = {"Kernel": "Lazy baseline"}; row.update(all_metrics(y_test, y_lazy, lazy_scores))
 metric_rows.append(row)
 
@@ -283,7 +230,6 @@ pd.set_option("display.width", 200)
 print(metrics_df.round(4).to_string(index=False))
 print(cost_df.round(4).to_string(index=False))
 
-# %% ROC curves of all four kernels in one figure
 fig, ax = plt.subplots(figsize=(6, 5.4))
 colors = {"linear": "#2a6f97", "poly": "#e07a5f", "rbf": "#3d9970", "sigmoid": "#8e6bbf"}
 for k in KERNELS:
@@ -296,10 +242,6 @@ ax.set_title("ROC curves of the tuned SVMs on KDDTest+"); ax.legend(loc="lower r
 ax.set_xlim(0, 1); ax.set_ylim(0, 1.01); ax.grid(alpha=0.3)
 plt.tight_layout(); plt.savefig(os.path.join(RESULTS_DIR, "roc_all_kernels.png")); plt.close()
 
-# %% [markdown]
-# ## Supporting analysis for the discussion questions
-
-# %% Q4: seen vs. unseen attack types (best kernel = highest MCC)
 best_k = KERNELS[int(np.argmax(metrics_df.iloc[:4]["MCC"].values))]
 _, y_pred_best, _ = tuned[best_k]
 is_unseen = test_df["label"].isin(unseen).values
@@ -317,15 +259,12 @@ seen_df = pd.DataFrame(rows)
 seen_df.round(4).to_csv(os.path.join(RESULTS_DIR, "recall_seen_vs_unseen.csv"), index=False)
 print(seen_df.round(4).to_string(index=False))
 
-# share of test records predicted as "attack" in each category, for every tuned kernel
-# (for Normal this is the false positive rate, for the attack categories it is the recall)
 percat = pd.DataFrame({KNAME[k]: pd.Series(tuned[k][1]).groupby(cat_test).mean().reindex(CAT_ORDER)
                        for k in KERNELS})
 percat.index = [c + (" (FPR)" if c == "Normal" else " (recall)") for c in CAT_ORDER]
 percat.round(4).to_csv(os.path.join(RESULTS_DIR, "per_category_detection.csv"))
 print(percat.round(4))
 
-# %% Q3: effect of C and gamma on the RBF boundary (train vs. test F1, support vectors)
 rbf_rows = []
 for C in [0.1, 1, 10, 100]:
     for g in [0.001, 0.01, 0.1, 1]:
@@ -352,7 +291,6 @@ for ax, col, cmap in zip(axes, ["Train F1", "Test F1", "Support vectors"], ["Blu
                     ha="center", va="center", fontsize=8, color="white" if dark else "black")
 plt.tight_layout(); plt.savefig(os.path.join(RESULTS_DIR, "rbf_C_gamma_effect.png")); plt.close()
 
-# %% Sampling check: tuned best kernel trained on the full 125,973 records
 params = {p.replace("svm__", ""): v for p, v in searches[best_k].best_params_.items()}
 m_full = make_model(kernel=best_k, **params)
 t0 = time.perf_counter(); m_full.fit(X_full, y_full); t_full = time.perf_counter() - t0
@@ -367,12 +305,6 @@ sampling_df = pd.DataFrame([sample_row, full_row])
 sampling_df.round(4).to_csv(os.path.join(RESULTS_DIR, "sampling_check.csv"), index=False)
 print(sampling_df.round(4).to_string(index=False))
 
-# %% [markdown]
-# ## Bonus — Five-class classification (Normal, DoS, Probe, R2L, U2R)
-# RBF SVM (one-vs-one inside SVC), tuned with 5-fold StratifiedKFold and scoring="f1_macro".
-# `class_weight` is included in the grid to handle the strong class imbalance (U2R, R2L).
-
-# %% Bonus grid search
 grid5 = {"svm__C": [1, 10, 100], "svm__gamma": ["scale", 0.01, 0.1],
          "svm__class_weight": [None, "balanced"]}
 gs5 = GridSearchCV(make_model(kernel="rbf"), grid5, scoring="f1_macro", cv=cv, n_jobs=-1)
@@ -399,7 +331,6 @@ ConfusionMatrixDisplay(cm5, display_labels=CAT_ORDER).plot(ax=ax, cmap="Blues", 
 ax.set_title("Five-class RBF SVM on KDDTest+")
 plt.tight_layout(); plt.savefig(os.path.join(RESULTS_DIR, "bonus_confusion_matrix_5class.png")); plt.close()
 
-# %% Save run information
 info = {"python": platform.python_version(), "scikit-learn": sklearn.__version__,
         "pandas": pd.__version__, "numpy": np.__version__, "matplotlib": matplotlib.__version__,
         "platform": platform.platform(), "cpu_count": os.cpu_count(),
